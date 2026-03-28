@@ -63,15 +63,23 @@ const refresh = async (token) => {
 
 
     const user = User.findById(decode._id).select("+refreshToken")
-    if(!user) throw ApiError.unauthorized("Uder not found")
+    if(!user) throw ApiError.unauthorized("User not found")
 
         if(user.refreshToken !== hashToken(token)){ 
             throw ApiError.unauthorized("Invalid refresh Token");
         }
 
-        genrateAccessToken({id: user._id, role: user.role });
+    const accessToken = genrateAccessToken({id: user._id, role: user.role})
+    const refreshToken = genrateRefreshToken({id: user._id})
 
-        return { accessToken };
+    user.refreshToken = hashToken(refreshToken)
+    await user.save({validateBeforeSave: false})
+
+    const userObj = user.toObject()
+    delete userObj.password
+    delete userObj.refreshToken
+
+    return { accessToken, refreshToken };
 };
 
 const logout = async (userId) => {
